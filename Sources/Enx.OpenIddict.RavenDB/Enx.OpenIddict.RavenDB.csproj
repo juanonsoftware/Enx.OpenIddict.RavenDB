@@ -2,19 +2,16 @@
 
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0</TargetFrameworks>
+    <PackageId>GdNetEnx.OpenIddict.RavenDB</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Meziantou.Polyfill" Version="1.0.116">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.202">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="OpenIddict.Core" Version="[7.0.0,8.0.0)"/>
-    <PackageReference Include="RavenDB.Client" Version="[7.0.0,8.0.0)"/>
+	<PackageReference Include="Meziantou.Polyfill" Version="1.0.173">
+		<PrivateAssets>all</PrivateAssets>
+		<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+	</PackageReference>
+    <PackageReference Include="OpenIddict.Core" Version="7.9.0" />
+    <PackageReference Include="RavenDB.Client" Version="7.2.7" />
   </ItemGroup>
 
   <ItemGroup>

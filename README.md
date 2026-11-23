@@ -1,10 +1,10 @@
-# Enx.OpenIddict.RavenDB
+# GdNetEnx.OpenIddict.RavenDB
 
 RavenDB storage provider for [OpenIddict](https://github.com/openiddict/openiddict-core) — the flexible, standards-compliant OpenID Connect/OAuth 2.0 server framework for ASP.NET Core.
 
-[![NuGet](https://img.shields.io/nuget/v/Enx.OpenIddict.RavenDB.svg)](https://www.nuget.org/packages/Enx.OpenIddict.RavenDB)
-[![CI](https://github.com/TheKeyblader/Enx.OpenIddict.RavenDB/actions/workflows/dotnet.yml/badge.svg)](https://github.com/TheKeyblader/Enx.OpenIddict.RavenDB/actions/workflows/dotnet.yml)
-[![codecov](https://codecov.io/gh/TheKeyblader/Enx.OpenIddict.RavenDB/graph/badge.svg?token=3EKSCB86VR)](https://codecov.io/gh/TheKeyblader/Enx.OpenIddict.RavenDB)
+[![NuGet](https://img.shields.io/nuget/v/GdNetEnx.OpenIddict.RavenDB.svg)](https://www.nuget.org/packages/GdNetEnx.OpenIddict.RavenDB)
+[![CI](https://github.com/TheKeyblader/GdNetEnx.OpenIddict.RavenDB/actions/workflows/dotnet.yml/badge.svg)](https://github.com/TheKeyblader/GdNetEnx.OpenIddict.RavenDB/actions/workflows/dotnet.yml)
+[![codecov](https://codecov.io/gh/TheKeyblader/GdNetEnx.OpenIddict.RavenDB/graph/badge.svg?token=3EKSCB86VR)](https://codecov.io/gh/TheKeyblader/GdNetEnx.OpenIddict.RavenDB)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ## Overview
