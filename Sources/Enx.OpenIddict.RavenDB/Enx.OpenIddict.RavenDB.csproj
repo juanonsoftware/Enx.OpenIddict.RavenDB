@@ -10,6 +10,7 @@
 		<PrivateAssets>all</PrivateAssets>
 		<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="OpenIddict.Core" Version="7.9.0" />
     <PackageReference Include="RavenDB.Client" Version="7.2.7" />
   </ItemGroup>

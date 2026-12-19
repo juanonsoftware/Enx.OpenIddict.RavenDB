@@ -20,11 +20,11 @@
     <Authors>Jean-François Pustay</Authors>
     <Company>$(Authors)</Company>
     <Product>Enx.OpenIddict.RavenDB</Product>
-    <PackageProjectUrl>https://github.com/TheKeyblader/Enx.OpenIddict.RavenDB</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/juanonsoftware/Enx.OpenIddict.RavenDB</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>ravendb;openiddict</PackageTags>
     <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://github.com/TheKeyblader/Enx.OpenIddict.RavenDB.git</RepositoryUrl>
+    <RepositoryUrl>https://github.com/juanonsoftware/Enx.OpenIddict.RavenDB.git</RepositoryUrl>
     <Version>0.4.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

@@ -3,9 +3,11 @@
 RavenDB storage provider for [OpenIddict](https://github.com/openiddict/openiddict-core) — the flexible, standards-compliant OpenID Connect/OAuth 2.0 server framework for ASP.NET Core.
 
 [![NuGet](https://img.shields.io/nuget/v/GdNetEnx.OpenIddict.RavenDB.svg)](https://www.nuget.org/packages/GdNetEnx.OpenIddict.RavenDB)
-[![CI](https://github.com/TheKeyblader/GdNetEnx.OpenIddict.RavenDB/actions/workflows/dotnet.yml/badge.svg)](https://github.com/TheKeyblader/GdNetEnx.OpenIddict.RavenDB/actions/workflows/dotnet.yml)
-[![codecov](https://codecov.io/gh/TheKeyblader/GdNetEnx.OpenIddict.RavenDB/graph/badge.svg?token=3EKSCB86VR)](https://codecov.io/gh/TheKeyblader/GdNetEnx.OpenIddict.RavenDB)
+[![CI](https://github.com/juanonsoftware/Enx.OpenIddict.RavenDB/actions/workflows/dotnet.yml/badge.svg)](https://github.com/juanonsoftware/Enx.OpenIddict.RavenDB/actions/workflows/dotnet.yml)
+[![codecov](https://codecov.io/gh/juanonsoftware/Enx.OpenIddict.RavenDB/graph/badge.svg?token=3EKSCB86VR)](https://codecov.io/gh/juanonsoftware/Enx.OpenIddict.RavenDB)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> **Repository moved:** This project is now maintained at [juanonsoftware/Enx.OpenIddict.RavenDB](https://github.com/juanonsoftware/Enx.OpenIddict.RavenDB).
 
 ## Overview
 

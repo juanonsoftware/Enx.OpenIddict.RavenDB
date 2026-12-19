@@ -72,6 +72,17 @@ public abstract class OpenIddictRavenDBScopeStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_ThrowException_When_CreatingScopeThatIsNull()
+    {
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            await scopeStore.CreateAsync(default!, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Should_DeleteScope_When_ScopeIsValid()
     {
         // Arrange
@@ -87,6 +98,51 @@ public abstract class OpenIddictRavenDBScopeStoreTests : RavenBaseTest
         // Assert
         var deleted = await scopeStore.FindByIdAsync(scope.Id!, CancellationToken.None);
         Assert.Null(deleted);
+    }
+
+    [Fact]
+    public async Task Should_ThrowException_When_DeletingScopeThatIsNull()
+    {
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            await scopeStore.DeleteAsync(default!, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Should_ThrowException_When_FindingScopeByNullOrEmptyId()
+    {
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            await scopeStore.FindByIdAsync(null!, CancellationToken.None);
+        });
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            await scopeStore.FindByIdAsync(string.Empty, CancellationToken.None);
+        });
+    }
+
+    [Fact]
+    public async Task Should_ThrowException_When_FindingScopeByNullOrEmptyName()
+    {
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            await scopeStore.FindByNameAsync(null!, CancellationToken.None);
+        });
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            await scopeStore.FindByNameAsync(string.Empty, CancellationToken.None);
+        });
     }
 
     [Fact]

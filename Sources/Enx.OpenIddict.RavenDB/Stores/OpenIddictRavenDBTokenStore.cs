@@ -302,16 +302,27 @@ public class OpenIddictRavenDBTokenStore<TToken>(
         {
             var query = from t in TokenQuery()
                 where t.CreationDate < threshold.UtcDateTime
-                where (t.Status != Statuses.Inactive && t.Status != Statuses.Valid)
                 let a = RavenQuery.Load<OpenIddictRavenDBAuthorization>(t.AuthorizationId)
-                select new { Id = t.Id, Status = a.Status };
+                select new
+                {
+                    t.Id,
+                    t.Status,
+                    AuthorizationStatus = a != null ? a.Status : null
+                };
 
             var tokens = await query.ToArrayAsync(cancellationToken);
-            foreach (var token in tokens)
-                if (token.Status != Statuses.Valid)
-                    Session.Delete(token.Id);
+            var ids = tokens
+                .Where(token =>
+                    (token.Status != Statuses.Inactive && token.Status != Statuses.Valid) ||
+                    token.AuthorizationStatus != Statuses.Valid)
+                .Select(token => token.Id)
+                .ToList();
+
+            foreach (var id in ids)
+                Session.Delete(id);
+
             await Session.SaveChangesAsync(cancellationToken);
-            return tokens.Length;
+            return ids.Count;
         }
     }
 

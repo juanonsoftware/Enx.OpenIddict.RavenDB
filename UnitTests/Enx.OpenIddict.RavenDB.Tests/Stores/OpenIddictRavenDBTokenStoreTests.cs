@@ -719,6 +719,36 @@ public abstract class OpenIddictRavenDBTokenStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_DeleteOldValidToken_When_ItsAuthorizationIsInactive()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var tokenStore = CreateStore(session);
+        var authorizationStore =
+            new OpenIddictRavenDBAuthorizationStore<OpenIddictRavenDBAuthorization>(session,
+                CreateOptions(UseStaticIndexes));
+        var authorization = new OpenIddictRavenDBAuthorization { Status = Statuses.Inactive };
+        await authorizationStore.CreateAsync(authorization, CancellationToken.None);
+        await tokenStore.CreateAsync(new OpenIddictRavenDBToken
+        {
+            CreationDate = DateTime.UtcNow.AddDays(-5),
+            AuthorizationId = authorization.Id,
+            Status = Statuses.Valid
+        }, CancellationToken.None);
+
+        WaitForIndexing(store);
+
+        // Act
+        var deleted = await tokenStore.PruneAsync(
+            DateTimeOffset.UtcNow.AddDays(-4),
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal(1, deleted);
+    }
+
+    [Fact]
     public async Task Should_DeleteSomeTokens_When_SomeAreOutsideOfThresholdRange()
     {
         // Arrange

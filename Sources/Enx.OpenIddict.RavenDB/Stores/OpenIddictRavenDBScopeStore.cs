@@ -38,12 +38,16 @@ public class OpenIddictRavenDBScopeStore<TScope>(
 
     public virtual async ValueTask CreateAsync(TScope scope, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(scope);
+
         await Session.StoreAsync(scope, cancellationToken);
         await Session.SaveChangesAsync(cancellationToken);
     }
 
     public virtual async ValueTask DeleteAsync(TScope scope, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(scope);
+
         var changeVector = Session.Advanced.GetChangeVectorFor(scope);
         Session.Delete(scope.Id, changeVector);
         await Session.SaveChangesAsync(cancellationToken);
@@ -51,11 +55,15 @@ public class OpenIddictRavenDBScopeStore<TScope>(
 
     public virtual async ValueTask<TScope?> FindByIdAsync(string identifier, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrEmpty(identifier);
+
         return await Session.LoadAsync<TScope>(identifier, cancellationToken);
     }
 
     public virtual async ValueTask<TScope?> FindByNameAsync(string name, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+
         return await Session.Query<TScope>().FirstOrDefaultAsync(s => s.Name == name, cancellationToken);
     }
 
@@ -255,6 +263,8 @@ public class OpenIddictRavenDBScopeStore<TScope>(
 
     public virtual async ValueTask UpdateAsync(TScope scope, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(scope);
+
         var changeVector = Session.Advanced.GetChangeVectorFor(scope);
         await Session.StoreAsync(scope, changeVector, scope.Id, cancellationToken);
         await Session.SaveChangesAsync(cancellationToken);
