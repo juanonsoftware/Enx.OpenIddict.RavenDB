@@ -6,13 +6,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-	<PackageReference Include="Meziantou.Polyfill" Version="1.0.173">
+	<PackageReference Include="Meziantou.Polyfill">
 		<PrivateAssets>all</PrivateAssets>
 		<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageReference Include="OpenIddict.Core" Version="7.9.0" />
-    <PackageReference Include="RavenDB.Client" Version="7.2.7" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="OpenIddict.Core" />
+    <PackageReference Include="RavenDB.Client" />
   </ItemGroup>
 
   <ItemGroup>
