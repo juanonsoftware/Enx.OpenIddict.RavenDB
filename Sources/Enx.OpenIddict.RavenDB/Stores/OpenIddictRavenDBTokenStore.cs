@@ -3,7 +3,6 @@ using Enx.OpenIddict.RavenDB.Models;
 using OpenIddict.Abstractions;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Linq;
-using Raven.Client.Documents.Operations;
 using Raven.Client.Documents.Session;
 using System;
 using System.Collections.Generic;
@@ -64,8 +63,9 @@ public class OpenIddictRavenDBTokenStore<TToken>(
         Session.Delete(token.Id, changeVector);
         if (token.AuthorizationId != null)
         {
+            var tokenId = token.Id;
             Session.Advanced.Patch<OpenIddictRavenDBAuthorization, string>(token.AuthorizationId, a => a.Tokens,
-                array => array.RemoveAll(x => x == token.Id));
+                array => array.RemoveAll(x => x == tokenId));
         }
 
         await Session.SaveChangesAsync(cancellationToken);
@@ -124,7 +124,7 @@ public class OpenIddictRavenDBTokenStore<TToken>(
         ArgumentException.ThrowIfNullOrEmpty(identifier);
 
         return await TokenQuery()
-            .FirstOrDefaultAsync(a => a.ReferenceId == identifier, cancellationToken);
+            .FirstOrDefaultAsync(token => token.ReferenceId == identifier, cancellationToken);
     }
 
     public virtual IAsyncEnumerable<TToken> FindBySubjectAsync(string subject, CancellationToken cancellationToken)
@@ -283,20 +283,29 @@ public class OpenIddictRavenDBTokenStore<TToken>(
 
     public virtual async ValueTask<long> PruneAsync(DateTimeOffset threshold, CancellationToken cancellationToken)
     {
-        var store = Session.Advanced.DocumentStore;
-
         if (Options.CurrentValue.UseStaticIndexes)
         {
-            var operation = await store
-                .Operations
-                .SendAsync(new DeleteByQueryOperation<TokenIndex<TToken>.Result, TokenIndex<TToken>>(x =>
-                        x.CreationDate < threshold.UtcDateTime && (
-                            (x.Status != Statuses.Inactive && x.Status != Statuses.Valid) ||
-                            (x.AuthorizationStatus != Statuses.Valid))),
-                    null, cancellationToken);
+            var tokens = await TokenQuery()
+                .Where(token => token.CreationDate < threshold.UtcDateTime)
+                .ToArrayAsync(cancellationToken);
+            var ids = new List<string>();
+            foreach (var token in tokens)
+            {
+                var authorization = string.IsNullOrEmpty(token.AuthorizationId)
+                    ? null
+                    : await Session.LoadAsync<OpenIddictRavenDBAuthorization>(
+                        token.AuthorizationId, cancellationToken);
 
-            var result = await operation.WaitForCompletionAsync<BulkOperationResult>();
-            return result.Total;
+                if ((token.Status != Statuses.Inactive && token.Status != Statuses.Valid) ||
+                    authorization?.Status != Statuses.Valid)
+                {
+                    ids.Add(token.Id!);
+                    Session.Delete(token.Id);
+                }
+            }
+
+            await Session.SaveChangesAsync(cancellationToken);
+            return ids.Count;
         }
         else
         {
@@ -517,4 +526,5 @@ public class OpenIddictRavenDBTokenStore<TToken>(
             ? Session.Query<TToken, TokenIndex<TToken>>()
             : Session.Query<TToken>();
     }
+
 }

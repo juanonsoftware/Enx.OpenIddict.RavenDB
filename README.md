@@ -22,30 +22,49 @@ RavenDB storage provider for [OpenIddict](https://github.com/openiddict/openiddi
 
 ## Requirements
 
-- .NET Standard 2.0 / 2.1, .NET 8, or .NET 10
-- OpenIddict 7.x
-- RavenDB.Client 7.x
+| Compatibility area | Supported range |
+|---|---|
+| Target frameworks | `netstandard2.0`, `netstandard2.1`, `net8.0`, `net10.0` |
+| OpenIddict | `>= 7.0.0` and `< 8.0.0` |
+| RavenDB.Client | `>= 7.1.12` and `< 8.0.0` |
+| RavenDB Server | `>= 7.1.12` and `< 8.0.0`, compatible with the selected RavenDB.Client release |
+
+The published package dependencies establish the lower bounds above. CI compiles all target frameworks and runs tests against the baseline versions below.
+
+### CI-tested baseline
+
+The current CI-tested baseline is OpenIddict 7.0.0 and RavenDB.Client 7.1.12. Integration tests use RavenDB.TestDriver 7.1.12, which runs the matching embedded RavenDB Server version. CI does not run a separate compatibility matrix for other dependency versions.
 
 ## Installation
 
 ```shell
-dotnet add package Enx.OpenIddict.RavenDB
+dotnet add package GdNetEnx.OpenIddict.RavenDB
 ```
 
-The models package is included transitively. If you need to reference the entity types directly in a separate project, add:
+The models package is included transitively. If you need to reference the entity types directly from another project, install:
 
 ```shell
-dotnet add package Enx.OpenIddict.RavenDB.Models
+dotnet add package GdNetEnx.OpenIddict.RavenDB.Models
 ```
+
+The NuGet package IDs intentionally differ from their code identities:
+
+| NuGet package ID | Assembly | C# namespace |
+|---|---|---|
+| `GdNetEnx.OpenIddict.RavenDB` | `Enx.OpenIddict.RavenDB.dll` | `Enx.OpenIddict.RavenDB` |
+| `GdNetEnx.OpenIddict.RavenDB.Models` | `Enx.OpenIddict.RavenDB.Models.dll` | `Enx.OpenIddict.RavenDB.Models` |
 
 ## Getting started
 
 ### 1. Configure RavenDB
 
-Register your RavenDB `IDocumentStore` as usual before configuring OpenIddict:
+The host owns the singleton `IDocumentStore` and its lifetime. Register one asynchronous session per dependency-injection scope; the provider consumes this session and does not create or dispose the document store:
 
 ```csharp
-builder.Services.AddSingleton<IDocumentStore>(provider =>
+using Raven.Client.Documents;
+using Raven.Client.Documents.Session;
+
+builder.Services.AddSingleton<IDocumentStore>(_ =>
 {
     var store = new DocumentStore
     {
@@ -56,14 +75,16 @@ builder.Services.AddSingleton<IDocumentStore>(provider =>
     return store;
 });
 
-// Register a scoped async session used by the OpenIddict stores
-builder.Services.AddScoped(provider =>
+builder.Services.AddScoped<IAsyncDocumentSession>(provider =>
     provider.GetRequiredService<IDocumentStore>().OpenAsyncSession());
 ```
 
 ### 2. Register OpenIddict with the RavenDB provider
 
 ```csharp
+using Enx.OpenIddict.RavenDB;
+using Microsoft.Extensions.DependencyInjection;
+
 builder.Services.AddOpenIddict()
     .AddCore(options =>
     {
@@ -77,9 +98,13 @@ builder.Services.AddOpenIddict()
 
 ### 3. (Optional) Use static indexes
 
-By default the stores rely on RavenDB auto-indexes. If you prefer pre-defined static indexes for better performance in production, enable the option and deploy the bundled indexes once at startup:
+By default the stores rely on RavenDB auto-indexes. To use static indexes, enable the option and deploy the indexes during startup before accepting requests. Index deployment errors should fail startup; the provider does not deploy indexes or silently fall back to auto-indexes.
 
 ```csharp
+using Enx.OpenIddict.RavenDB.Indexes;
+using Enx.OpenIddict.RavenDB.Models;
+using Raven.Client.Documents.Indexes;
+
 builder.Services.AddOpenIddict()
     .AddCore(options =>
     {
@@ -92,17 +117,22 @@ builder.Services.AddOpenIddict()
 
 ```csharp
 var store = app.Services.GetRequiredService<IDocumentStore>();
-await new ApplicationIndex<OpenIddictRavenDBApplication>().ExecuteAsync(store);
-await new AuthorizationIndex<OpenIddictRavenDBAuthorization>().ExecuteAsync(store);
-await new ScopeIndex<OpenIddictRavenDBScope>().ExecuteAsync(store);
-await new TokenIndex<OpenIddictRavenDBToken>().ExecuteAsync(store);
+IndexCreation.CreateIndexes(
+[
+    new ApplicationIndex<OpenIddictRavenDBApplication>(),
+    new AuthorizationIndex<OpenIddictRavenDBAuthorization>(),
+    new ScopeIndex<OpenIddictRavenDBScope>(),
+    new TokenIndex<OpenIddictRavenDBToken>()
+], store);
 ```
 
-If you are using custom entities, pass your types instead:
+For custom entities, deploy the index for each selected replacement type instead of its default type. For example:
 
 ```csharp
-await new ApplicationIndex<MyApplication>().ExecuteAsync(store);
+IndexCreation.CreateIndexes([new ApplicationIndex<MyApplication>()], store);
 ```
+
+Each store kind has a fixed index name. Use only one selected entity type per store kind in a database; do not deploy the default and custom index for that kind side by side.
 
 ## Custom entities
 
@@ -137,9 +167,15 @@ The same pattern applies to `ReplaceDefaultAuthorizationEntity<T>`, `ReplaceDefa
 | `OpenIddictRavenDBScope` | Name, DisplayName, DisplayNames, Description, Descriptions, Properties, Resources |
 | `OpenIddictRavenDBToken` | ApplicationId, AuthorizationId, CreationDate, ExpirationDate, Payload, Properties, RedemptionDate, ReferenceId, Status, Subject, Type |
 
+## Upgrading and rollback
+
+This release does not change the persisted entity document shape and requires no document migration. If static indexes are enabled, deploy the index types matching the configured entity types before serving traffic. A deployment failure should stop startup rather than be ignored.
+
+To roll back to auto-index queries, set `UseStaticIndexes = false`; existing documents remain usable and need no rollback migration. If reverting to an older package, keep the same entity types and follow that release's index requirements. Future document-shape or index changes that require migration will be documented in the corresponding release notes.
+
 ## Roadmap
 
-The library is currently in pre-release. Version **1.0** will be published once end-to-end scenario tests (authorization code flow, client credentials, token introspection, etc.) are in place and passing.
+The library is currently in pre-release. Consult the compatibility table above and the release notes for supported package versions and upgrade guidance.
 
 Contributions to the test suite are especially welcome.
 

@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/global.json') }}
+          key: nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props', '**/global.json') }}
           restore-keys: nuget-
 
       - name: Restore
@@ -35,7 +35,7 @@ jobs:
 
       - name: Test with coverage
         run: >
-          dotnet test
+          dotnet test --solution Enx.OpenIddict.RavenDB.slnx
           --no-build --configuration Release
           --coverage --coverage-output-format cobertura
           --results-directory ./TestResults
@@ -49,7 +49,7 @@ jobs:
 
   publish:
     name: Pack & Publish
-    needs: test
+    needs: [test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
@@ -65,7 +65,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/global.json') }}
+          key: nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props', '**/global.json') }}
           restore-keys: nuget-
 
       - name: Restore

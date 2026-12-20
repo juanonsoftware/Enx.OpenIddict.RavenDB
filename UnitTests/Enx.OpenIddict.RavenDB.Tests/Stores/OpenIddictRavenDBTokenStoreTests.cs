@@ -102,6 +102,85 @@ public abstract class OpenIddictRavenDBTokenStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_RemoveTokenIdFromAuthorization_When_DeletingToken()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var tokenStore = CreateStore(session);
+        var authorizationStore =
+            new OpenIddictRavenDBAuthorizationStore<OpenIddictRavenDBAuthorization>(
+                session, CreateOptions(UseStaticIndexes));
+        var authorization = new OpenIddictRavenDBAuthorization { Status = Statuses.Valid };
+        await authorizationStore.CreateAsync(authorization, CancellationToken.None);
+        var token = new OpenIddictRavenDBToken
+        {
+            AuthorizationId = authorization.Id,
+            Subject = Guid.NewGuid().ToString(),
+        };
+        await tokenStore.CreateAsync(token, CancellationToken.None);
+
+        // Act
+        await tokenStore.DeleteAsync(token, CancellationToken.None);
+
+        // Assert
+        using var verificationSession = store.OpenAsyncSession();
+        var reloadedAuthorization = await verificationSession.LoadAsync<OpenIddictRavenDBAuthorization>(
+            authorization.Id!, CancellationToken.None);
+        Assert.NotNull(reloadedAuthorization);
+        Assert.DoesNotContain(token.Id!, reloadedAuthorization!.Tokens);
+        Assert.Null(await verificationSession.LoadAsync<OpenIddictRavenDBToken>(
+            token.Id!, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Should_PreserveUnrelatedAuthorizationTokenIds_When_RelationshipPatchesRunConcurrently()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var setupSession = store.OpenAsyncSession();
+        var authorizationStore =
+            new OpenIddictRavenDBAuthorizationStore<OpenIddictRavenDBAuthorization>(
+                setupSession, CreateOptions(UseStaticIndexes));
+        var authorization = new OpenIddictRavenDBAuthorization { Status = Statuses.Valid };
+        await authorizationStore.CreateAsync(authorization, CancellationToken.None);
+
+        async Task<string> CreateTokenAsync()
+        {
+            using var session = store.OpenAsyncSession();
+            var token = new OpenIddictRavenDBToken
+            {
+                AuthorizationId = authorization.Id,
+                Subject = Guid.NewGuid().ToString(),
+            };
+            await CreateStore(session).CreateAsync(token, CancellationToken.None);
+            return token.Id!;
+        }
+
+        var seedTokenIds = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => CreateTokenAsync()));
+
+        // Act
+        var concurrentlyCreatedIds = await Task.WhenAll(
+            Enumerable.Range(0, 4).Select(_ => CreateTokenAsync()));
+        await Task.WhenAll(seedTokenIds.Take(2).Select(async id =>
+        {
+            using var session = store.OpenAsyncSession();
+            var token = await session.LoadAsync<OpenIddictRavenDBToken>(id, CancellationToken.None);
+            Assert.NotNull(token);
+            await CreateStore(session).DeleteAsync(token!, CancellationToken.None);
+        }));
+
+        // Assert
+        using var verificationSession = store.OpenAsyncSession();
+        var reloadedAuthorization = await verificationSession.LoadAsync<OpenIddictRavenDBAuthorization>(
+            authorization.Id!, CancellationToken.None);
+        Assert.NotNull(reloadedAuthorization);
+        Assert.Equal(
+            seedTokenIds.Skip(2).Concat(concurrentlyCreatedIds).Order(StringComparer.Ordinal),
+            reloadedAuthorization!.Tokens.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_DeleteToken_When_TokenIsValid()
     {
         // Arrange
@@ -270,6 +349,60 @@ public abstract class OpenIddictRavenDBTokenStoreTests : RavenBaseTest
         // Assert
         Assert.NotNull(token);
         Assert.Equal(referenceId, token!.ReferenceId);
+    }
+
+    [Fact]
+    public async Task Should_UseRavenDBCaseInsensitiveTokenLookups()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var tokenStore = CreateStore(session);
+        var suffix = Guid.NewGuid().ToString();
+        var token = new OpenIddictRavenDBToken
+        {
+            Subject = $"Subject-{suffix}",
+            ApplicationId = $"Application-{suffix}",
+            AuthorizationId = $"Authorization-{suffix}",
+            Status = $"Status-{suffix}",
+            Type = $"Type-{suffix}",
+            ReferenceId = $"Reference-{suffix}",
+        };
+        await tokenStore.CreateAsync(token, CancellationToken.None);
+        WaitForIndexing(store);
+
+        // Act
+        var exactReference = await tokenStore.FindByReferenceIdAsync(token.ReferenceId!, CancellationToken.None);
+        var mismatchedReference = await tokenStore.FindByReferenceIdAsync(token.ReferenceId!.ToLowerInvariant(), CancellationToken.None);
+        var exactSubject = tokenStore.FindBySubjectAsync(token.Subject!, CancellationToken.None);
+        var mismatchedSubject = tokenStore.FindBySubjectAsync(token.Subject!.ToLowerInvariant(), CancellationToken.None);
+        var exactApplication = tokenStore.FindByApplicationIdAsync(token.ApplicationId!, CancellationToken.None);
+        var mismatchedApplication = tokenStore.FindByApplicationIdAsync(token.ApplicationId!.ToLowerInvariant(), CancellationToken.None);
+        var exactAuthorization = tokenStore.FindByAuthorizationIdAsync(token.AuthorizationId!, CancellationToken.None);
+        var mismatchedAuthorization = tokenStore.FindByAuthorizationIdAsync(token.AuthorizationId!.ToLowerInvariant(), CancellationToken.None);
+
+        var subjectMatches = new List<OpenIddictRavenDBToken>();
+        await foreach (var match in exactSubject) subjectMatches.Add(match);
+        var mismatchedSubjectMatches = new List<OpenIddictRavenDBToken>();
+        await foreach (var match in mismatchedSubject) mismatchedSubjectMatches.Add(match);
+        var applicationMatches = new List<OpenIddictRavenDBToken>();
+        await foreach (var match in exactApplication) applicationMatches.Add(match);
+        var mismatchedApplicationMatches = new List<OpenIddictRavenDBToken>();
+        await foreach (var match in mismatchedApplication) mismatchedApplicationMatches.Add(match);
+        var authorizationMatches = new List<OpenIddictRavenDBToken>();
+        await foreach (var match in exactAuthorization) authorizationMatches.Add(match);
+        var mismatchedAuthorizationMatches = new List<OpenIddictRavenDBToken>();
+        await foreach (var match in mismatchedAuthorization) mismatchedAuthorizationMatches.Add(match);
+
+        // Assert
+        Assert.Equal(token.Id, exactReference?.Id);
+        Assert.Equal(token.Id, mismatchedReference?.Id);
+        Assert.Contains(subjectMatches, match => match.Id == token.Id);
+        Assert.Contains(mismatchedSubjectMatches, match => match.Id == token.Id);
+        Assert.Contains(applicationMatches, match => match.Id == token.Id);
+        Assert.Contains(mismatchedApplicationMatches, match => match.Id == token.Id);
+        Assert.Contains(authorizationMatches, match => match.Id == token.Id);
+        Assert.Contains(mismatchedAuthorizationMatches, match => match.Id == token.Id);
     }
 
     [Fact]
@@ -773,6 +906,88 @@ public abstract class OpenIddictRavenDBTokenStoreTests : RavenBaseTest
 
         // Assert
         Assert.Equal(4, deleted);
+    }
+
+    [Fact]
+    public async Task Should_PruneOnlyTokensMatchingStatusAuthorizationAndCreationDatePredicate()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var tokenStore = CreateStore(session);
+        var authorizationStore =
+            new OpenIddictRavenDBAuthorizationStore<OpenIddictRavenDBAuthorization>(
+                session, CreateOptions(UseStaticIndexes));
+        var threshold = DateTimeOffset.UtcNow.AddDays(-2);
+        var oldDate = threshold.AddTicks(-1).UtcDateTime;
+        var statuses = new string?[] { null, Statuses.Inactive, Statuses.Valid, Statuses.Revoked };
+        var expectedRetainedIds = new HashSet<string>();
+        var allTokenIds = new List<string>();
+
+        foreach (var authorizationId in new string?[] { null, $"missing/{Guid.NewGuid()}" })
+        {
+            foreach (var status in statuses)
+            {
+                var token = new OpenIddictRavenDBToken
+                {
+                    AuthorizationId = authorizationId,
+                    CreationDate = oldDate,
+                    Status = status,
+                };
+                await tokenStore.CreateAsync(token, CancellationToken.None);
+                allTokenIds.Add(token.Id!);
+            }
+        }
+
+        var validAuthorization = new OpenIddictRavenDBAuthorization { Status = Statuses.Valid };
+        await authorizationStore.CreateAsync(validAuthorization, CancellationToken.None);
+        foreach (var status in statuses)
+        {
+            var token = new OpenIddictRavenDBToken
+            {
+                AuthorizationId = validAuthorization.Id,
+                CreationDate = oldDate,
+                Status = status,
+            };
+            await tokenStore.CreateAsync(token, CancellationToken.None);
+            allTokenIds.Add(token.Id!);
+            if (status is Statuses.Inactive or Statuses.Valid)
+                expectedRetainedIds.Add(token.Id!);
+        }
+
+        foreach (var creationDate in new DateTime?[]
+                 {
+                     null,
+                     threshold.UtcDateTime,
+                     threshold.AddTicks(1).UtcDateTime,
+                 })
+        {
+            var token = new OpenIddictRavenDBToken
+            {
+                CreationDate = creationDate,
+                Status = Statuses.Revoked,
+            };
+            await tokenStore.CreateAsync(token, CancellationToken.None);
+            allTokenIds.Add(token.Id!);
+            expectedRetainedIds.Add(token.Id!);
+        }
+
+        WaitForIndexing(store);
+
+        // Act
+        var deleted = await tokenStore.PruneAsync(threshold, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(10, deleted);
+        using var verificationSession = store.OpenAsyncSession();
+        var remainingIds = new HashSet<string>();
+        foreach (var id in allTokenIds)
+        {
+            if (await verificationSession.LoadAsync<OpenIddictRavenDBToken>(id, CancellationToken.None) is not null)
+                remainingIds.Add(id);
+        }
+
+        Assert.Equal(expectedRetainedIds, remainingIds);
     }
 
     [Fact]

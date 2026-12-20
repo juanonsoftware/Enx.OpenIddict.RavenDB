@@ -489,4 +489,5 @@ public class OpenIddictRavenDBApplicationStore<TApplication>(
             ? Session.Query<TApplication, ApplicationIndex<TApplication>>()
             : Session.Query<TApplication>();
     }
+
 }

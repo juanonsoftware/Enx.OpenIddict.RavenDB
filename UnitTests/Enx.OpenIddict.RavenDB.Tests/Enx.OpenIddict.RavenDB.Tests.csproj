@@ -10,8 +10,16 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.TestHost" />
 		<PackageReference Include="Microsoft.NET.Test.Sdk" />
 		<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+		<PackageReference Include="OpenIddict.Server.AspNetCore" />
+		<PackageReference Include="OpenIddict.Validation.AspNetCore" />
+		<PackageReference Include="OpenIddict.Validation.SystemNetHttp" />
 		<PackageReference Include="RavenDB.TestDriver" />
 		<PackageReference Include="xunit.runner.visualstudio">
 			<PrivateAssets>all</PrivateAssets>

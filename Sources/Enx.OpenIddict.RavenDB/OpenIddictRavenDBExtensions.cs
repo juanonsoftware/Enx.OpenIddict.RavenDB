@@ -23,8 +23,8 @@ public static class OpenIddictRavenDBExtensions
             throw new ArgumentNullException(nameof(builder));
         }
 
-        // Note: Mongo uses simple binary comparison checks by default so the additional
-        // query filtering applied by the default OpenIddict managers can be safely disabled.
+        // Note: RavenDB string comparisons are case-insensitive, and this provider relies
+        // on RavenDB query semantics when additional manager-side filtering is disabled.
         builder.DisableAdditionalFiltering();
 
         builder.SetDefaultApplicationEntity<OpenIddictRavenDBApplication>()

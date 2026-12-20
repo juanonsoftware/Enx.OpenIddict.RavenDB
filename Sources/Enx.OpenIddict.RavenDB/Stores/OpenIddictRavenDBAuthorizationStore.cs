@@ -103,8 +103,8 @@ public class OpenIddictRavenDBAuthorizationStore<TAuthorization>(
     {
         ArgumentException.ThrowIfNullOrEmpty(subject);
 
-        return Session.ToAsyncEnumerable(AuthorizationQuery().Where(a => a.Subject == subject),
-            cancellationToken);
+        return Session.ToAsyncEnumerable(
+            AuthorizationQuery().Where(a => a.Subject == subject), cancellationToken);
     }
 
     public virtual ValueTask<string?> GetApplicationIdAsync(TAuthorization authorization,
@@ -429,4 +429,5 @@ public class OpenIddictRavenDBAuthorizationStore<TAuthorization>(
             ? Session.Query<TAuthorization, AuthorizationIndex<TAuthorization>>()
             : Session.Query<TAuthorization>();
     }
+
 }

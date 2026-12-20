@@ -53,6 +53,39 @@ public abstract class OpenIddictRavenDBScopeStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_ThrowArgumentNullException_When_GenericScopeQueriesAreNull()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            await scopeStore.CountAsync<OpenIddictRavenDBScope>(
+                (Func<IQueryable<OpenIddictRavenDBScope>, IQueryable<OpenIddictRavenDBScope>>)null!,
+                CancellationToken.None));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            await scopeStore.GetAsync<object?, OpenIddictRavenDBScope>(
+                (Func<IQueryable<OpenIddictRavenDBScope>, object?,
+                    IQueryable<OpenIddictRavenDBScope>>)null!,
+                null,
+                CancellationToken.None));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            await foreach (var _ in scopeStore.ListAsync<object?, OpenIddictRavenDBScope>(
+                (Func<IQueryable<OpenIddictRavenDBScope>, object?,
+                    IQueryable<OpenIddictRavenDBScope>>)null!,
+                null,
+                CancellationToken.None))
+            {
+            }
+        });
+    }
+
+    [Fact]
     public async Task Should_CreateScope_When_ScopeIsValid()
     {
         // Arrange
@@ -227,6 +260,43 @@ public abstract class OpenIddictRavenDBScopeStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_ReturnEmpty_When_FindingByNamesWithDefaultArray()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        // Act
+        var scopes = scopeStore.FindByNamesAsync(default, CancellationToken.None);
+        var matchedScopes = new List<OpenIddictRavenDBScope>();
+        await foreach (var scope in scopes)
+            matchedScopes.Add(scope);
+
+        // Assert
+        Assert.Empty(matchedScopes);
+    }
+
+    [Fact]
+    public async Task Should_ThrowException_When_FindingByResourceIsNullOrEmpty()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            await foreach (var _ in scopeStore.FindByResourceAsync(null!, CancellationToken.None)) { }
+        });
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            await foreach (var _ in scopeStore.FindByResourceAsync(string.Empty, CancellationToken.None)) { }
+        });
+    }
+
+    [Fact]
     public async Task Should_ReturnMatchingScopes_When_FindingByNames()
     {
         // Arrange
@@ -295,6 +365,49 @@ public abstract class OpenIddictRavenDBScopeStoreTests : RavenBaseTest
             matchedScopes.Add(scope);
         Assert.Single(matchedScopes);
         Assert.Contains(resource, matchedScopes[0].Resources);
+    }
+
+    [Fact]
+    public async Task Should_UseRavenDBCaseInsensitiveScopeLookups()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var scopeStore = CreateStore(session);
+        var suffix = Guid.NewGuid().ToString();
+        var scope = new OpenIddictRavenDBScope
+        {
+            Name = $"Scope-{suffix}",
+            Resources = [$"Resource-{suffix}"],
+        };
+        await scopeStore.CreateAsync(scope, CancellationToken.None);
+        WaitForIndexing(store);
+
+        // Act
+        var exactName = await scopeStore.FindByNameAsync(scope.Name!, CancellationToken.None);
+        var mismatchedName = await scopeStore.FindByNameAsync(scope.Name!.ToLowerInvariant(), CancellationToken.None);
+
+        var exactNames = scopeStore.FindByNamesAsync([scope.Name!], CancellationToken.None);
+        var mismatchedNames = scopeStore.FindByNamesAsync([scope.Name!.ToLowerInvariant()], CancellationToken.None);
+        var exactResources = scopeStore.FindByResourceAsync(scope.Resources[0], CancellationToken.None);
+        var mismatchedResources = scopeStore.FindByResourceAsync(scope.Resources[0].ToLowerInvariant(), CancellationToken.None);
+
+        var nameMatches = new List<OpenIddictRavenDBScope>();
+        await foreach (var match in exactNames) nameMatches.Add(match);
+        var mismatchedNameMatches = new List<OpenIddictRavenDBScope>();
+        await foreach (var match in mismatchedNames) mismatchedNameMatches.Add(match);
+        var resourceMatches = new List<OpenIddictRavenDBScope>();
+        await foreach (var match in exactResources) resourceMatches.Add(match);
+        var mismatchedResourceMatches = new List<OpenIddictRavenDBScope>();
+        await foreach (var match in mismatchedResources) mismatchedResourceMatches.Add(match);
+
+        // Assert
+        Assert.Equal(scope.Id, exactName?.Id);
+        Assert.Equal(scope.Id, mismatchedName?.Id);
+        Assert.Single(nameMatches);
+        Assert.Contains(mismatchedNameMatches, match => match.Id == scope.Id);
+        Assert.Single(resourceMatches);
+        Assert.Contains(mismatchedResourceMatches, match => match.Id == scope.Id);
     }
 
     [Fact]
