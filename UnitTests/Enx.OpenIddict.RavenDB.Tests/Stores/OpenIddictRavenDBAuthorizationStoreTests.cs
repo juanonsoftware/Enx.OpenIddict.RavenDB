@@ -126,6 +126,35 @@ public abstract class OpenIddictRavenDBAuthorizationStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_DeleteOnlyAuthorization_When_ItHasRelatedToken()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var authorizationStore = CreateStore(session);
+        var tokenStore = new OpenIddictRavenDBTokenStore<OpenIddictRavenDBToken>(
+            session, CreateOptions(UseStaticIndexes));
+        var authorization = new OpenIddictRavenDBAuthorization { Status = Statuses.Valid };
+        await authorizationStore.CreateAsync(authorization, CancellationToken.None);
+        var token = new OpenIddictRavenDBToken
+        {
+            AuthorizationId = authorization.Id,
+            Subject = Guid.NewGuid().ToString(),
+        };
+        await tokenStore.CreateAsync(token, CancellationToken.None);
+
+        // Act
+        await authorizationStore.DeleteAsync(authorization, CancellationToken.None);
+
+        // Assert
+        using var verificationSession = store.OpenAsyncSession();
+        Assert.Null(await verificationSession.LoadAsync<OpenIddictRavenDBAuthorization>(
+            authorization.Id!, CancellationToken.None));
+        Assert.NotNull(await verificationSession.LoadAsync<OpenIddictRavenDBToken>(
+            token.Id!, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Should_ReturnAuthorizations_When_ListingWithLinqQuery()
     {
         // Arrange
@@ -1002,6 +1031,47 @@ public abstract class OpenIddictRavenDBAuthorizationStoreTests : RavenBaseTest
         }
 
         Assert.Single(matchedAuthorizations);
+    }
+
+    [Fact]
+    public async Task Should_UseRavenDBCaseInsensitiveAuthorizationLookups()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var authorizationStore = CreateStore(session);
+        var suffix = Guid.NewGuid().ToString();
+        var authorization = new OpenIddictRavenDBAuthorization
+        {
+            Subject = $"Subject-{suffix}",
+            ApplicationId = $"Application-{suffix}",
+            Status = $"Status-{suffix}",
+            Type = $"Type-{suffix}",
+            Scopes = [$"Scope-{suffix}", "shared"],
+        };
+        await authorizationStore.CreateAsync(authorization, CancellationToken.None);
+        WaitForIndexing(store);
+
+        // Act
+        var exact = authorizationStore.FindAsync(
+            authorization.Subject, authorization.ApplicationId, authorization.Status,
+            authorization.Type, authorization.Scopes.ToImmutableArray(), CancellationToken.None);
+        var mismatched = authorizationStore.FindAsync(
+            authorization.Subject!.ToLowerInvariant(),
+            authorization.ApplicationId!.ToLowerInvariant(),
+            authorization.Status!.ToLowerInvariant(),
+            authorization.Type!.ToLowerInvariant(),
+            [$"scope-{suffix}".ToLowerInvariant()],
+            CancellationToken.None);
+
+        var exactMatches = new List<OpenIddictRavenDBAuthorization>();
+        await foreach (var match in exact) exactMatches.Add(match);
+        var mismatchedMatches = new List<OpenIddictRavenDBAuthorization>();
+        await foreach (var match in mismatched) mismatchedMatches.Add(match);
+
+        // Assert
+        Assert.Contains(exactMatches, match => match.Id == authorization.Id);
+        Assert.Contains(mismatchedMatches, match => match.Id == authorization.Id);
     }
 
     [Fact]

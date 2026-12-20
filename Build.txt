@@ -1,5 +1,5 @@
-dotnet pack Sources/Enx.OpenIddict.RavenDB.Models/Enx.OpenIddict.RavenDB.Models.csproj -c Release -p:PackageVersion=1.4.0
-dotnet pack Sources/Enx.OpenIddict.RavenDB/Enx.OpenIddict.RavenDB.csproj -c Release -p:PackageVersion=1.4.0
+dotnet pack Sources/Enx.OpenIddict.RavenDB.Models/Enx.OpenIddict.RavenDB.Models.csproj -c Release -p:PackageVersion=1.4.1
+dotnet pack Sources/Enx.OpenIddict.RavenDB/Enx.OpenIddict.RavenDB.csproj -c Release -p:PackageVersion=1.4.1
 
-dotnet nuget push .\Sources\Enx.OpenIddict.RavenDB.Models\bin\Release\GdNetEnx.OpenIddict.RavenDB.Models.1.4.0.nupkg --api-key <API_KEY> --source https://api.nuget.org/v3/index.json
-dotnet nuget push .\Sources\Enx.OpenIddict.RavenDB\bin\Release\GdNetEnx.OpenIddict.RavenDB.1.4.0.nupkg --api-key <API_KEY> --source https://api.nuget.org/v3/index.json
+dotnet nuget push .\Sources\Enx.OpenIddict.RavenDB.Models\bin\Release\GdNetEnx.OpenIddict.RavenDB.Models.1.4.1.nupkg --api-key <API_KEY> --source https://api.nuget.org/v3/index.json
+dotnet nuget push .\Sources\Enx.OpenIddict.RavenDB\bin\Release\GdNetEnx.OpenIddict.RavenDB.1.4.1.nupkg --api-key <API_KEY> --source https://api.nuget.org/v3/index.json

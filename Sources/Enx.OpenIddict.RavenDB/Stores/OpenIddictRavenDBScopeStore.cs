@@ -33,6 +33,8 @@ public class OpenIddictRavenDBScopeStore<TScope>(
     public virtual async ValueTask<long> CountAsync<TResult>(Func<IQueryable<TScope>, IQueryable<TResult>> query,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(query);
+
         return await query(Session.Query<TScope>()).CountAsync(cancellationToken);
     }
 
@@ -64,12 +66,17 @@ public class OpenIddictRavenDBScopeStore<TScope>(
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
-        return await Session.Query<TScope>().FirstOrDefaultAsync(s => s.Name == name, cancellationToken);
+        return await ScopeQuery().FirstOrDefaultAsync(s => s.Name == name, cancellationToken);
     }
 
     public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableArray<string> names,
         CancellationToken cancellationToken)
     {
+        if (names.IsDefaultOrEmpty)
+        {
+            return EmptyAsyncEnumerable();
+        }
+
         if (names.Any(name => string.IsNullOrEmpty(name)))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -81,6 +88,8 @@ public class OpenIddictRavenDBScopeStore<TScope>(
 
     public virtual IAsyncEnumerable<TScope> FindByResourceAsync(string resource, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrEmpty(resource);
+
         var query = ScopeQuery().Where(s => s.Resources.Contains(resource));
         return Session.ToAsyncEnumerable(query, cancellationToken);
     }
@@ -88,6 +97,8 @@ public class OpenIddictRavenDBScopeStore<TScope>(
     public virtual async ValueTask<TResult?> GetAsync<TState, TResult>(
         Func<IQueryable<TScope>, TState, IQueryable<TResult>> query, TState state, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(query);
+
         return await query(Session.Query<TScope>(), state).FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -198,6 +209,8 @@ public class OpenIddictRavenDBScopeStore<TScope>(
     public virtual IAsyncEnumerable<TResult> ListAsync<TState, TResult>(
         Func<IQueryable<TScope>, TState, IQueryable<TResult>> query, TState state, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(query);
+
         return Session.ToAsyncEnumerable(query(Session.Query<TScope>(), state), cancellationToken);
     }
 
@@ -276,4 +289,11 @@ public class OpenIddictRavenDBScopeStore<TScope>(
             ? Session.Query<TScope, ScopeIndex<TScope>>()
             : Session.Query<TScope>();
     }
+
+    private static async IAsyncEnumerable<TScope> EmptyAsyncEnumerable()
+    {
+        await Task.CompletedTask;
+        yield break;
+    }
+
 }

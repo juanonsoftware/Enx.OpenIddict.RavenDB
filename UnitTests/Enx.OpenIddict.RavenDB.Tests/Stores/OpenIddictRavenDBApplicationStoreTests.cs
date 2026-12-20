@@ -231,6 +231,51 @@ public abstract class OpenIddictRavenDBApplicationStoreTests : RavenBaseTest
     }
 
     [Fact]
+    public async Task Should_UseRavenDBCaseInsensitiveApplicationLookups()
+    {
+        // Arrange
+        using var store = GetDocumentStore();
+        using var session = store.OpenAsyncSession();
+        var applicationStore = CreateStore(session);
+        var suffix = Guid.NewGuid().ToString();
+        var application = new OpenIddictRavenDBApplication
+        {
+            ClientId = $"Client-{suffix}",
+            RedirectUris = [$"https://example.test/callback/{suffix}"],
+            PostLogoutRedirectUris = [$"https://example.test/logout/{suffix}"],
+        };
+        await applicationStore.CreateAsync(application, CancellationToken.None);
+        WaitForIndexing(store);
+
+        // Act
+        var exactClient = await applicationStore.FindByClientIdAsync(application.ClientId!, CancellationToken.None);
+        var mismatchedClient = await applicationStore.FindByClientIdAsync(application.ClientId!.ToLowerInvariant(), CancellationToken.None);
+
+        var exactRedirect = applicationStore.FindByRedirectUriAsync(application.RedirectUris[0], CancellationToken.None);
+        var mismatchedRedirect = applicationStore.FindByRedirectUriAsync(application.RedirectUris[0].ToUpperInvariant(), CancellationToken.None);
+
+        var exactPostLogout = applicationStore.FindByPostLogoutRedirectUriAsync(application.PostLogoutRedirectUris[0], CancellationToken.None);
+        var mismatchedPostLogout = applicationStore.FindByPostLogoutRedirectUriAsync(application.PostLogoutRedirectUris[0].ToUpperInvariant(), CancellationToken.None);
+
+        var redirectMatches = new List<OpenIddictRavenDBApplication>();
+        await foreach (var match in exactRedirect) redirectMatches.Add(match);
+        var mismatchedRedirectMatches = new List<OpenIddictRavenDBApplication>();
+        await foreach (var match in mismatchedRedirect) mismatchedRedirectMatches.Add(match);
+        var postLogoutMatches = new List<OpenIddictRavenDBApplication>();
+        await foreach (var match in exactPostLogout) postLogoutMatches.Add(match);
+        var mismatchedPostLogoutMatches = new List<OpenIddictRavenDBApplication>();
+        await foreach (var match in mismatchedPostLogout) mismatchedPostLogoutMatches.Add(match);
+
+        // Assert
+        Assert.Equal(application.Id, exactClient?.Id);
+        Assert.Equal(application.Id, mismatchedClient?.Id);
+        Assert.Single(redirectMatches);
+        Assert.Contains(mismatchedRedirectMatches, match => match.Id == application.Id);
+        Assert.Single(postLogoutMatches);
+        Assert.Contains(mismatchedPostLogoutMatches, match => match.Id == application.Id);
+    }
+
+    [Fact]
     public async Task Should_ThrowException_When_TryingToFindApplicationByRedirectUriWithoutAddress()
     {
         // Arrange
